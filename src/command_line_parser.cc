@@ -1,4 +1,4 @@
-// Copyright 2022-2025, NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+// Copyright 2022-2026, NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 //
 // Redistribution and use in source and binary forms, with or without
 // modification, are permitted provided that the following conditions
@@ -95,6 +95,7 @@ CLParser::Usage(const std::string& msg)
 {
   std::cerr << "Usage: " << argv_[0] << " [options]" << std::endl;
   std::cerr << "==== SYNOPSIS ====\n \n";
+  std::cerr << "\t--help (-h, -?)" << std::endl;
   std::cerr << "\t--version " << std::endl;
   std::cerr << "\t-m <model name>" << std::endl;
   std::cerr << "\t-x <model version>" << std::endl;
@@ -847,8 +848,9 @@ CLParser::Usage(const std::string& msg)
 
   if (!msg.empty()) {
     std::cerr << "Error: " << msg << std::endl;
+    throw pa::PerfAnalyzerException(GENERIC_ERROR);
   }
-  throw pa::PerfAnalyzerException(GENERIC_ERROR);
+  throw pa::PerfAnalyzerException(SUCCESS);
 }
 
 void
@@ -952,6 +954,7 @@ CLParser::ParseCommandLine(int argc, char** argv)
       {"fixed-schedule", no_argument, 0, long_option_idx_base + 64},
       {"session-concurrency", required_argument, 0, long_option_idx_base + 65},
       {"grpc-method", required_argument, 0, long_option_idx_base + 66},
+      {"help", no_argument, 0, 'h'},
       {0, 0, 0, 0}};
 
   // Parse commandline...
@@ -959,7 +962,7 @@ CLParser::ParseCommandLine(int argc, char** argv)
   int opt;
   opterr = 0;
   while ((opt = getopt_long(
-              argc, argv, "vdazc:u:m:x:b:t:p:i:H:l:r:s:f:", long_options,
+              argc, argv, "hvdazc:u:m:x:b:t:p:i:H:l:r:s:f:", long_options,
               NULL)) != -1) {
     try {
       switch (opt) {
@@ -1848,7 +1851,16 @@ CLParser::ParseCommandLine(int argc, char** argv)
         case 'f':
           params_->filename = optarg;
           break;
+        case 'h':
+          Usage();
+          break;
         case '?':
+          // Leave '?' out of the short option string so getopt sets optopt
+          // to '?' for the documented -? alias, even in a short option group.
+          if (optopt == '?') {
+            Usage();
+            break;
+          }
           std::string last_arg =
               (optind > 1) ? std::string(argv[optind - 1]) : "";
 

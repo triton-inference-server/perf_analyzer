@@ -1,4 +1,4 @@
-// Copyright 2022-2025, NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+// Copyright 2022-2026, NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 //
 // Redistribution and use in source and binary forms, with or without
 // modification, are permitted provided that the following conditions
@@ -27,6 +27,7 @@
 #include <getopt.h>
 
 #include <array>
+#include <sstream>
 
 #include "command_line_parser.h"
 #include "doctest.h"
@@ -497,6 +498,30 @@ CheckInvalidRange(
 }
 
 
+TEST_CASE("Help options print usage without a model")
+{
+  char app_name[] = "perf_analyzer";
+  for (std::string option : {"--help", "-h", "-?"}) {
+    CAPTURE(option);
+    char* args[]{app_name, option.data(), nullptr};
+    CLParser parser;
+    std::ostringstream output;
+    auto* original = std::cerr.rdbuf(output.rdbuf());
+    int status = -1;
+    try {
+      parser.Parse(2, args);
+    }
+    catch (const PerfAnalyzerException& error) {
+      status = error.GetError();
+    }
+    std::cerr.rdbuf(original);
+    optind = 1;
+    CHECK(status == SUCCESS);
+    CHECK(output.str().find("==== SYNOPSIS ====") != std::string::npos);
+    CHECK(output.str().find("Error:") == std::string::npos);
+  }
+}
+
 TEST_CASE("Testing Command Line Parser")
 {
   char* model_name = "my_model";
@@ -540,6 +565,15 @@ TEST_CASE("Testing Command Line Parser")
         act = parser.Parse(argc, argv), "Error: Invalid short option '-x'",
         PerfAnalyzerException);
 
+    check_params = false;
+  }
+
+  SUBCASE("Invalid grouped short option after a literal -? model name")
+  {
+    char* argv[]{app_name, "-m", "-?", "-Zv", nullptr};
+    CHECK_THROWS_WITH_AS(
+        act = parser.Parse(4, argv), "Error: Invalid short option '-Z'",
+        PerfAnalyzerException);
     check_params = false;
   }
 
@@ -1993,6 +2027,7 @@ TEST_CASE("Testing Command Line Parser")
     }
     CHECK_PARAMS(act, exp);
   }
-  optind = 1;  // Reset GotOpt index, needed to parse the next command line
+  // Reinitialize getopt even if a subcase stopped inside a short option group.
+  optind = 0;
 }
 }}  // namespace triton::perfanalyzer
