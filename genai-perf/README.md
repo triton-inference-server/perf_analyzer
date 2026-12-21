@@ -634,6 +634,9 @@ http://server1:9400/metrics http://server2:9400/metrics.
 
 An option to enable the use of the streaming API. (default: `False`)
 
+For OpenAI-compatible endpoints, usage-only chunks with an empty `choices`
+array do not count as generated text or add a token timing sample.
+
 ##### `-u <url>`
 ##### `--url <url>`
 

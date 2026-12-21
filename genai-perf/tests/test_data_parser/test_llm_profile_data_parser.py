@@ -24,6 +24,7 @@
 # (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 # OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
+import json
 from pathlib import Path
 from typing import cast
 from unittest.mock import patch
@@ -122,6 +123,53 @@ class TestLLMProfileDataParser:
             },
         ],
     }
+
+    @pytest.mark.parametrize(
+        "response_format, object_type, choice",
+        [
+            (
+                ResponseFormat.OPENAI_CHAT_COMPLETIONS,
+                "chat.completion.chunk",
+                {"delta": {"content": "hello"}},
+            ),
+            (ResponseFormat.OPENAI_COMPLETIONS, "text_completion", {"text": "hello"}),
+        ],
+    )
+    @pytest.mark.parametrize(
+        "layout", ["separate", "combined", "terminal_pair", "leading_usage"]
+    )
+    def test_streaming_usage_only_frames(
+        self, response_format, object_type, choice, layout
+    ) -> None:
+        pd = LLMProfileDataParser.__new__(LLMProfileDataParser)
+        pd._service_kind = "openai"
+        pd._response_format = response_format
+
+        text = f'data: {json.dumps({"object": object_type, "choices": [choice]})}\n\n'
+        usage_data = {
+            "object": object_type,
+            "choices": [],
+            "usage": {"completion_tokens": 1},
+        }
+        usage = f"data: {json.dumps(usage_data)}\n\n"
+        done = "data: [DONE]\n\n"
+        parts = {
+            "separate": [text, usage, done],
+            "combined": [text + usage + done],
+            "terminal_pair": [text, usage + done],
+            "leading_usage": [usage + text + done],
+        }[layout]
+        outputs = [{"response": part} for part in parts]
+        timestamps = [10, 20, 30][: len(parts)]
+        result = ParserResult()
+
+        pd._preprocess_response(timestamps, outputs, result)
+
+        assert result.failed == 0
+        assert timestamps == [10]
+        assert [pd._extract_text_output(out["response"]) for out in outputs] == [
+            "hello"
+        ]
 
     @patch(
         "genai_perf.profile_data_parser.profile_data_parser.load_json",
