@@ -24,6 +24,8 @@
 // (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 // OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
+#include <cstdint>
+
 #include "command_line_parser.h"
 #include "doctest.h"
 #include "load_manager.h"
@@ -191,6 +193,14 @@ class TestLoadManager : public TestLoadManagerBase, public LoadManager {
       auto stat2 = std::make_shared<ThreadStat>();
       stat2->request_records_.push_back(request_record1);
       stat2->request_records_.push_back(request_record3);
+      const std::vector<uint8_t> expected_payload{1, 2, 3};
+      auto& output =
+          stat2->request_records_.back().response_outputs_.emplace_back();
+      auto payload_copy = expected_payload;
+      output.emplace("OUTPUT", RecordData(std::move(payload_copy), "UINT8"));
+      request_record3.response_outputs_.push_back(output);
+      const auto payload_address =
+          reinterpret_cast<std::uintptr_t>(output.at("OUTPUT").data_.data());
 
       threads_stat_.push_back(stat1);
       threads_stat_.push_back(stat2);
@@ -205,6 +215,11 @@ class TestLoadManager : public TestLoadManagerBase, public LoadManager {
       CHECK(source_request_records[0] == request_record2);
       CHECK(source_request_records[1] == request_record1);
       CHECK(source_request_records[2] == request_record3);
+      const auto& payload =
+          source_request_records[2].response_outputs_.at(0).at("OUTPUT").data_;
+      CHECK(payload == expected_payload);
+      CHECK(
+          reinterpret_cast<std::uintptr_t>(payload.data()) == payload_address);
       CHECK(ret.IsOk() == true);
     }
   }
