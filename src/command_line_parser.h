@@ -138,6 +138,12 @@ struct PerfAnalyzerParameters {
 
   // The profile export file path.
   std::string profile_export_file{""};
+  bool profile_export_timing_only{false};
+
+  bool CollectProfilePayloads() const
+  {
+    return !profile_export_file.empty() && !profile_export_timing_only;
+  }
 
   Range<uint64_t> periodic_concurrency_range{1, 1, 1};
   uint64_t request_period{10};

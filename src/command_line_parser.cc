@@ -181,6 +181,7 @@ CLParser::Usage(const std::string& msg)
   std::cerr << "IV. OTHER OPTIONS: " << std::endl;
   std::cerr << "\t-f <filename for storing report in csv format>" << std::endl;
   std::cerr << "\t--profile-export-file <path>" << std::endl;
+  std::cerr << "\t--profile-export-timing-only" << std::endl;
   std::cerr << "\t-H <HTTP header>" << std::endl;
   std::cerr << "\t--streaming" << std::endl;
   std::cerr << "\t--grpc-compression-algorithm <compression_algorithm>"
@@ -952,6 +953,7 @@ CLParser::ParseCommandLine(int argc, char** argv)
       {"fixed-schedule", no_argument, 0, long_option_idx_base + 64},
       {"session-concurrency", required_argument, 0, long_option_idx_base + 65},
       {"grpc-method", required_argument, 0, long_option_idx_base + 66},
+      {"profile-export-timing-only", no_argument, 0, long_option_idx_base + 67},
       {0, 0, 0, 0}};
 
   // Parse commandline...
@@ -1771,6 +1773,9 @@ CLParser::ParseCommandLine(int argc, char** argv)
           params_->grpc_method = rpc;
           break;
         }
+        case long_option_idx_base + 67:
+          params_->profile_export_timing_only = true;
+          break;
         case 'v':
           params_->extra_verbose = params_->verbose;
           params_->verbose = true;
@@ -2023,6 +2028,17 @@ CLParser::VerifyOptions()
   }
   if (params_->async && params_->forced_sync) {
     Usage("Cannot specify --async and --sync simultaneously.");
+  }
+
+  if (params_->profile_export_timing_only) {
+    if (params_->profile_export_file.empty()) {
+      Usage("--profile-export-timing-only requires --profile-export-file.");
+    }
+    if (params_->inference_load_mode == InferenceLoadMode::SessionConcurrency) {
+      Usage(
+          "--profile-export-timing-only is not supported with "
+          "--session-concurrency.");
+    }
   }
 
   if (params_->inference_load_mode == InferenceLoadMode::PeriodicConcurrency &&
