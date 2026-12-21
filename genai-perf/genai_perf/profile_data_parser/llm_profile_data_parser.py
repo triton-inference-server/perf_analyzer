@@ -368,9 +368,18 @@ class LLMProfileDataParser(ProfileDataParser):
                             if isinstance(data, list) and len(data) > 0:
                                 data[0]["generated_text"] = merged_text  # type: ignore
                         else:
-                            merged_text = "".join(
-                                [self._extract_text_output(r) for r in responses]
-                            )
+                            texts = [self._extract_text_output(r) for r in responses]
+                            merged_text = "".join(texts)
+                            if self._is_openai_usage_only(data):
+                                if not merged_text:
+                                    res_outputs[i]["response"] = ""
+                                    continue
+                                first_text_frame = next(
+                                    r for r, text in zip(responses, texts) if text
+                                )
+                                data = load_json_str(
+                                    remove_sse_prefix(first_text_frame)
+                                )
                             if (
                                 self._response_format
                                 == ResponseFormat.OPENAI_COMPLETIONS
@@ -539,8 +548,18 @@ class LLMProfileDataParser(ProfileDataParser):
 
         return ""
 
+    @staticmethod
+    def _is_openai_usage_only(data: object) -> bool:
+        return (
+            isinstance(data, dict)
+            and data.get("choices") == []
+            and isinstance(data.get("usage"), dict)
+        )
+
     def _extract_openai_chat_text_output(self, response: str) -> str:
         data = load_json_str(response)
+        if self._is_openai_usage_only(data):
+            return ""
         completions = data.get("choices", [{}])[0]
 
         obj_type = data.get("object")
@@ -559,6 +578,8 @@ class LLMProfileDataParser(ProfileDataParser):
     def _extract_openai_completion_text_output(self, response: str) -> str:
         """Extract text from OpenAI completion response."""
         data = load_json_str(response)
+        if self._is_openai_usage_only(data):
+            return ""
         completions = data["choices"][0]  # type: ignore
 
         obj_type = data.get("object")
