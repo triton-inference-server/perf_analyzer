@@ -1253,6 +1253,56 @@ TEST_CASE("Testing Command Line Parser")
     }
   }
 
+  SUBCASE("Profile export payload selection")
+  {
+    SUBCASE("No export")
+    {
+      act = parser.Parse(args.size(), args.data());
+      CHECK(!act->CollectProfilePayloads());
+    }
+
+    SUBCASE("Full export by default")
+    {
+      args.insert(args.end(), {"--profile-export-file", "profile.json"});
+      act = parser.Parse(args.size(), args.data());
+      CHECK(act->CollectProfilePayloads());
+    }
+
+    SUBCASE("Timing-only export")
+    {
+      args.insert(
+          args.end(), {"--profile-export-timing-only", "--profile-export-file",
+                       "profile.json"});
+      act = parser.Parse(args.size(), args.data());
+      CHECK(act->profile_export_file == "profile.json");
+      CHECK(!act->CollectProfilePayloads());
+    }
+
+    SUBCASE("Timing-only requires export")
+    {
+      args.push_back("--profile-export-timing-only");
+      CHECK_THROWS_WITH_AS(
+          parser.Parse(args.size(), args.data()),
+          "--profile-export-timing-only requires --profile-export-file.",
+          PerfAnalyzerException);
+      check_params = false;
+    }
+
+    SUBCASE("Timing-only rejects session concurrency")
+    {
+      args.insert(
+          args.end(),
+          {"--profile-export-file", "profile.json",
+           "--profile-export-timing-only", "--session-concurrency", "1"});
+      CHECK_THROWS_WITH_AS(
+          parser.Parse(args.size(), args.data()),
+          "--profile-export-timing-only is not supported with "
+          "--session-concurrency.",
+          PerfAnalyzerException);
+      check_params = false;
+    }
+  }
+
   SUBCASE("Option : --periodic-concurrency-range")
   {
     char* option_name = "--periodic-concurrency-range";

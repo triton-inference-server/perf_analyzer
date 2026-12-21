@@ -298,9 +298,7 @@ PerfAnalyzer::CreateAnalyzerObjects()
 
   const bool should_collect_profile_data{!params_->profile_export_file.empty()};
 
-  // Request inputs and response outputs are only used in the profile export
-  // file, so don't keep copies of them otherwise
-  manager->SetCollectRequestPayloads(should_collect_profile_data);
+  manager->SetCollectRequestPayloads(params_->CollectProfilePayloads());
 
   manager->InitManager(
       params_->string_length, params_->string_data, params_->zero_input,
